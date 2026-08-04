@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   Design tokens.
+
+   Surfaces are layered: `bg` (page) → `surface` (cards) → `raised` (inputs,
+   popovers). Brand themes for public forms override --brand-* only, so a
+   template swap never touches the app chrome.
+--------------------------------------------------------------------------- */
+
+:root {
+  --bg: oklch(99% 0.004 265);
+  --surface: oklch(100% 0 0);
+  --raised: oklch(97.5% 0.005 265);
+
+  --fg: oklch(21% 0.02 265);
+  --fg-muted: oklch(50% 0.02 265);
+  --fg-subtle: oklch(64% 0.017 265);
+
+  --border: oklch(92% 0.006 265);
+  --border-strong: oklch(85% 0.01 265);
+
+  --brand: oklch(55% 0.21 268);
+  --brand-fg: oklch(100% 0 0);
+  --brand-muted: oklch(96% 0.03 268);
+
+  --success: oklch(62% 0.16 152);
+  --warning: oklch(72% 0.16 75);
+  --danger: oklch(58% 0.21 22);
+
+  --ring: var(--brand);
+
+  --radius: 0.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: oklch(17% 0.015 265);
+    --surface: oklch(21% 0.017 265);
+    --raised: oklch(25% 0.019 265);
+
+    --fg: oklch(97% 0.005 265);
+    --fg-muted: oklch(72% 0.015 265);
+    --fg-subtle: oklch(58% 0.015 265);
+
+    --border: oklch(28% 0.018 265);
+    --border-strong: oklch(36% 0.02 265);
+
+    --brand: oklch(68% 0.18 268);
+    --brand-fg: oklch(17% 0.015 265);
+    --brand-muted: oklch(28% 0.05 268);
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-brand: var(--brand);
+  --color-brand-fg: var(--brand-fg);
+  --color-brand-muted: var(--brand-muted);
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  --radius-card: var(--radius);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Visible focus for keyboard users only — the respondent runtime is
+     keyboard-first, so this has to be unmistakable. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--brand);
+    color: var(--brand-fg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

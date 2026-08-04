@@ -1,0 +1,314 @@
+// Litform — gamified survey platform
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Auth — shape required by better-auth. Do not rename fields.
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions Session[]
+  accounts Account[]
+
+  forms       Form[]
+  responses   Response[]
+  profile     PlayerProfile?
+  badges      UserBadge[]
+  redemptions Redemption[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// Forms
+// ---------------------------------------------------------------------------
+
+enum FormStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum QuestionType {
+  SHORT_TEXT
+  LONG_TEXT
+  MULTIPLE_CHOICE
+  CHECKBOXES
+  DROPDOWN
+  RATING
+  SCALE
+  YES_NO
+  DATE
+  EMAIL
+  NUMBER
+  RANKING
+}
+
+model Form {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  title       String
+  description String?
+  status      FormStatus @default(DRAFT)
+
+  /// Key into the theme token set in src/lib/templates/themes.ts
+  themeKey    String  @default("default")
+  bannerImage String?
+  logo        String?
+
+  /// Seeded example forms, cloneable from the template gallery.
+  isTemplate  Boolean @default(false)
+  templateKey String? @unique
+
+  /// Gamification knobs, per form.
+  pointsPerQuestion Int     @default(10)
+  completionBonus   Int     @default(50)
+  coinsOnCompletion Int     @default(25)
+  allowAnonymous    Boolean @default(true)
+
+  ownerId String
+  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  publishedAt DateTime?
+
+  questions Question[]
+  responses Response[]
+
+  @@index([ownerId, status])
+  @@index([isTemplate])
+}
+
+model Question {
+  id          String       @id @default(cuid())
+  order       Int
+  type        QuestionType
+  prompt      String
+  description String?
+  required    Boolean      @default(false)
+
+  /// Type-specific settings, parsed by a Zod discriminated union on `type`.
+  /// e.g. { choices: [...] } | { min, max, minLabel, maxLabel } | { maxStars }
+  config Json @default("{}")
+
+  /// Overrides Form.pointsPerQuestion when set.
+  points Int?
+
+  formId String
+  form   Form   @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  answers Answer[]
+
+  @@unique([formId, order])
+  @@index([formId])
+}
+
+// ---------------------------------------------------------------------------
+// Responses
+// ---------------------------------------------------------------------------
+
+model Response {
+  id String @id @default(cuid())
+
+  formId String
+  form   Form   @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  /// Exactly one of respondentId / anonSessionId is set.
+  respondentId  String?
+  respondent    User?   @relation(fields: [respondentId], references: [id], onDelete: SetNull)
+  anonSessionId String?
+
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  pointsEarned Int @default(0)
+  coinsEarned  Int @default(0)
+
+  answers Answer[]
+
+  /// One response per identity per form.
+  @@unique([formId, respondentId])
+  @@unique([formId, anonSessionId])
+  @@index([formId, completedAt])
+  @@index([respondentId])
+}
+
+model Answer {
+  id String @id @default(cuid())
+
+  responseId String
+  response   Response @relation(fields: [responseId], references: [id], onDelete: Cascade)
+
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  /// Shape depends on question.type — string, string[], number, or ISO date.
+  value Json
+
+  answeredAt DateTime @default(now())
+
+  /// Autosave upserts on this key.
+  @@unique([responseId, questionId])
+  @@index([questionId])
+}
+
+// ---------------------------------------------------------------------------
+// Gamification
+// ---------------------------------------------------------------------------
+
+model PlayerProfile {
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  xp    Int @default(0)
+  level Int @default(1)
+  coins Int @default(0)
+
+  currentStreak Int       @default(0)
+  longestStreak Int       @default(0)
+  lastActiveOn  DateTime? @db.Date
+
+  formsCompleted Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Leaderboard ordering: xp desc, then earliest to reach it.
+  @@index([xp, updatedAt])
+}
+
+model Badge {
+  id          String @id @default(cuid())
+  slug        String @unique
+  name        String
+  description String
+  icon        String
+
+  /// Rule evaluated by src/lib/gamification/badges.ts
+  /// e.g. { kind: "FORMS_COMPLETED", threshold: 25 }
+  criteria Json
+
+  sortOrder Int @default(0)
+
+  earnedBy UserBadge[]
+}
+
+model UserBadge {
+  id String @id @default(cuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  badgeId String
+  badge   Badge  @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  earnedAt DateTime @default(now())
+
+  @@unique([userId, badgeId])
+  @@index([userId])
+}
+
+model Reward {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  name        String
+  description String
+  image       String?
+
+  cost  Int
+  stock Int @default(0)
+
+  active Boolean @default(true)
+
+  redemptions Redemption[]
+}
+
+enum RedemptionStatus {
+  PENDING
+  FULFILLED
+  CANCELLED
+}
+
+model Redemption {
+  id String @id @default(cuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  rewardId String
+  reward   Reward @relation(fields: [rewardId], references: [id], onDelete: Restrict)
+
+  /// Demo-only voucher code. No real fulfilment behind this.
+  code      String           @unique
+  costPaid  Int
+  status    RedemptionStatus @default(PENDING)
+  createdAt DateTime         @default(now())
+
+  @@index([userId])
+}

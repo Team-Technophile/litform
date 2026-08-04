@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: litform
+          POSTGRES_PASSWORD: litform
+          POSTGRES_DB: litform
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U litform -d litform"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://litform:litform@localhost:5433/litform?schema=public
+      BETTER_AUTH_SECRET: ci-only-secret-not-used-for-anything-real
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The Prisma client is gitignored, so it must be generated before tsc.
+      - run: pnpm db:generate
+
+      - run: pnpm prisma migrate deploy
+
+      - run: pnpm typecheck
+
+      - run: pnpm lint
+
+      - run: pnpm test
+
+      - run: pnpm build
