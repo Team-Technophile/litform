@@ -4,8 +4,7 @@ Gamified survey platform — surveys asked one question at a time, with points,
 streaks and badges that carry respondents to the last answer.
 
 Originally a 2022 BE major project; being rebuilt from scratch on a current
-stack. The original implementation is preserved on the
-[`legacy/2022`](https://github.com/Team-Technophile/litform/tree/legacy/2022) branch.
+stack.
 
 ## Status
 
