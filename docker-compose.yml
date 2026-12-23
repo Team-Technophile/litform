@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: litform-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: litform
+      POSTGRES_PASSWORD: litform
+      POSTGRES_DB: litform
+    ports:
+      - "5433:5432"
+    # Postgres 18+ wants a single mount at /var/lib/postgresql; it places the
+    # data in a version-specific subdirectory so pg_upgrade --link can work.
+    volumes:
+      - litform-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litform -d litform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  litform-pgdata:
