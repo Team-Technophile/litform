@@ -10,9 +10,13 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
     // Playwright specs live in e2e/ and must not be collected by vitest.
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["{src,evals}/**/*.test.{ts,tsx}"],
   },
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") },
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+      // The real entry point throws outside a React Server Components bundler.
+      "server-only": path.resolve(__dirname, "./node_modules/server-only/empty.js"),
+    },
   },
 });
